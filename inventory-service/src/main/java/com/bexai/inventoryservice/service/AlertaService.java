@@ -8,13 +8,13 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.bexai.inventoryservice.client.CatalogClient;
-import com.bexai.inventoryservice.client.CatalogProductoDto;
 import com.bexai.inventoryservice.dto.AlertaRequest;
 import com.bexai.inventoryservice.dto.AlertaResponse;
 import com.bexai.inventoryservice.exception.RecursoNoEncontradoException;
 import com.bexai.inventoryservice.model.Alerta;
+import com.bexai.inventoryservice.model.Producto;
 import com.bexai.inventoryservice.repository.AlertaRepository;
+import com.bexai.inventoryservice.repository.ProductoRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +28,7 @@ public class AlertaService {
     private static final DateTimeFormatter HORA_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final AlertaRepository alertaRepository;
-    private final CatalogClient catalogClient;
+    private final ProductoRepository productoRepository;
 
     @Transactional(readOnly = true)
     public List<AlertaResponse> listar(Boolean atendida) {
@@ -48,14 +48,10 @@ public class AlertaService {
         String nombreProducto = request.getNombreProducto();
 
         if (ean13 == null || nombreProducto == null || nombreProducto.isBlank()) {
-            try {
-                CatalogProductoDto prod = catalogClient.obtenerPorCodigo(request.getSku().trim());
-                if (prod != null) {
-                    if (ean13 == null) ean13 = prod.getEan13();
-                    if (nombreProducto == null || nombreProducto.isBlank()) nombreProducto = prod.getNombre();
-                }
-            } catch (Exception ex) {
-                log.debug("No se pudo enriquecer producto {} desde catalog-service: {}", request.getSku(), ex.getMessage());
+            Producto prod = productoRepository.buscarPorCodigo(request.getSku().trim()).orElse(null);
+            if (prod != null) {
+                if (ean13 == null) ean13 = prod.getEan13();
+                if (nombreProducto == null || nombreProducto.isBlank()) nombreProducto = prod.getNombre();
             }
         }
 
