@@ -22,7 +22,6 @@
     <module>eureka-server</module>
     <module>api-gateway</module>
     <module>auth-service</module>
-    <module>catalog-service</module>
     <module>inventory-service</module>
     <module>report-service</module>
   </modules>
