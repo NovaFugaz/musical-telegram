@@ -16,14 +16,14 @@ import org.mockito.Mock;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.bexai.inventoryservice.client.CatalogClient;
-import com.bexai.inventoryservice.client.CatalogProductoDto;
 import com.bexai.inventoryservice.dto.AlertaRequest;
 import com.bexai.inventoryservice.dto.AlertaResponse;
 import com.bexai.inventoryservice.enums.SeveridadAlerta;
 import com.bexai.inventoryservice.exception.RecursoNoEncontradoException;
 import com.bexai.inventoryservice.model.Alerta;
+import com.bexai.inventoryservice.model.Producto;
 import com.bexai.inventoryservice.repository.AlertaRepository;
+import com.bexai.inventoryservice.repository.ProductoRepository;
 
 @ExtendWith(MockitoExtension.class)
 class AlertaServiceTest {
@@ -32,7 +32,7 @@ class AlertaServiceTest {
     private AlertaRepository alertaRepository;
 
     @Mock
-    private CatalogClient catalogClient;
+    private ProductoRepository productoRepository;
 
     @InjectMocks
     private AlertaService alertaService;
@@ -46,12 +46,12 @@ class AlertaServiceTest {
         request.setStockRequerido(25);
         request.setSeveridad(SeveridadAlerta.QUIEBRE_CRITICO);
 
-        CatalogProductoDto prod = new CatalogProductoDto();
+        Producto prod = new Producto();
         prod.setSku("SKU-3361284");
         prod.setEan13("7805541299831");
         prod.setNombre("Disco de Corte Norton");
 
-        when(catalogClient.obtenerPorCodigo("SKU-3361284")).thenReturn(prod);
+        when(productoRepository.buscarPorCodigo("SKU-3361284")).thenReturn(Optional.of(prod));
         when(alertaRepository.save(any(Alerta.class))).thenAnswer(i -> i.getArgument(0));
 
         AlertaResponse response = alertaService.emitir(request);

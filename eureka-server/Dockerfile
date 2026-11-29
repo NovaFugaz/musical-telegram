@@ -6,7 +6,6 @@ COPY .mvn .mvn
 COPY eureka-server/pom.xml eureka-server/pom.xml
 COPY api-gateway/pom.xml api-gateway/pom.xml
 COPY auth-service/pom.xml auth-service/pom.xml
-COPY catalog-service/pom.xml catalog-service/pom.xml
 COPY inventory-service/pom.xml inventory-service/pom.xml
 COPY report-service/pom.xml report-service/pom.xml
 
