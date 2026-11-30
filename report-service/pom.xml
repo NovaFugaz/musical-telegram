@@ -16,7 +16,7 @@
   <description>Servicio de reportes, auditoría y exportación a Excel de BexAI Inventario</description>
 
   <properties>
-    <poi.version>5.4.1</poi.version>
+    <openpdf.version>2.0.3</openpdf.version>
   </properties>
 
   <dependencies>
@@ -64,11 +64,11 @@
       <scope>runtime</scope>
     </dependency>
 
-    <!-- Exportación a Excel -->
+    <!-- Exportación a PDF -->
     <dependency>
-      <groupId>org.apache.poi</groupId>
-      <artifactId>poi-ooxml</artifactId>
-      <version>${poi.version}</version>
+      <groupId>com.github.librepdf</groupId>
+      <artifactId>openpdf</artifactId>
+      <version>${openpdf.version}</version>
     </dependency>
 
     <dependency>

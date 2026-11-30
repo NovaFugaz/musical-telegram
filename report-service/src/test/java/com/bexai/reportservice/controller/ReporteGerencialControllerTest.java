@@ -1,41 +1,37 @@
 package com.bexai.reportservice.controller;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.bexai.reportservice.dto.ArchivoReporte;
+import com.bexai.reportservice.dto.BalanceAnioVsMesResponse;
+import com.bexai.reportservice.dto.CapacidadCentroResponse;
 import com.bexai.reportservice.dto.ReporteGerencialSummaryResponse;
+import com.bexai.reportservice.dto.ReporteItemTiendaResponse;
+import com.bexai.reportservice.enums.NivelOcupacion;
 import com.bexai.reportservice.security.JwtService;
 import com.bexai.reportservice.security.SecurityConfig;
 import com.bexai.reportservice.service.ReporteExportService;
 import com.bexai.reportservice.service.ReporteGerencialService;
-
-import java.util.List;
-
-import com.bexai.reportservice.dto.CapacidadCentroResponse;
-import com.bexai.reportservice.enums.NivelOcupacion;
-import com.bexai.reportservice.dto.ReporteItemTiendaResponse;
-import com.bexai.reportservice.dto.ArchivoReporte;
-import com.bexai.reportservice.dto.BalanceAnioVsMesResponse;
-import static org.hamcrest.Matchers.containsString;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-
-import org.springframework.http.HttpHeaders;
-
-import com.bexai.reportservice.exception.ReglaNegocioException;
 
 @WebMvcTest(ReporteGerencialController.class)
 @Import(SecurityConfig.class)
@@ -213,44 +209,47 @@ class ReporteGerencialControllerTest {
         verify(reporteService, times(1)).balance();
     }
 
-    // reporte xlsx
+    // reporte pdf
     @Test
     @WithMockUser(username = "GER-001", roles = "GERENCIA")
-    void exportar_SinParametroFormato_UsaXlsxYRetornaArchivoDescargable() throws Exception {
-        String tipoExcel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    void exportarPdf_ConRolGerencia_RetornaArchivoDescargable() throws Exception {
         byte[] contenido = new byte[] { 1, 2, 3, 4, 5 };
 
         ArchivoReporte archivo = ArchivoReporte.builder()
-                .nombre("reporte-gerencial-20261128.xlsx")
-                .contentType(tipoExcel)
+                .nombre("reporte-gerencial-20261129.pdf")
+                .contentType("application/pdf")
                 .contenido(contenido)
                 .build();
 
-        when(exportService.exportar("xlsx")).thenReturn(archivo);
-        mockMvc.perform(get("/api/reportes/gerencial/exportar"))
+        when(exportService.exportarPdf()).thenReturn(archivo);
+        mockMvc.perform(get("/api/reportes/gerencial/exportar/pdf"))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(tipoExcel))
+                .andExpect(content().contentType("application/pdf"))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("attachment")))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-                        containsString("reporte-gerencial-20261128.xlsx")))
+                        containsString("reporte-gerencial-20261129.pdf")))
                 .andExpect(content().bytes(contenido));
-        verify(exportService, times(1)).exportar("xlsx");
+        verify(exportService, times(1)).exportarPdf();
     }
 
-    // formato no permitido en reporte
+    // sin rol de gerencia no puede descargar el pdf
     @Test
-    @WithMockUser(username = "GER-001", roles = "GERENCIA")
-    void exportar_ConFormatoInvalido_Retorna400ConMensajeDeError() throws Exception {
-        when(exportService.exportar("pdf"))
-                .thenThrow(new ReglaNegocioException("Formato inválido (solo se admite xlsx)"));
+    @WithMockUser(username = "OP-1001", roles = "TERRENO")
+    void exportarPdf_ConRolNoAutorizado_Retorna403() throws Exception {
+        mockMvc.perform(get("/api/reportes/gerencial/exportar/pdf"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").value("No tienes permisos para realizar esta acción"))
+                .andExpect(jsonPath("$.path").value("/api/reportes/gerencial/exportar/pdf"));
+        verifyNoInteractions(exportService);
+    }
 
-        mockMvc.perform(get("/api/reportes/gerencial/exportar").param("formato", "pdf"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.error").value("Bad Request"))
-                .andExpect(jsonPath("$.message").value("Formato inválido (solo se admite xlsx)"))
-                .andExpect(jsonPath("$.path").value("/api/reportes/gerencial/exportar"));
-        verify(exportService, times(1)).exportar("pdf");
+    // sin token no puede descargar el pdf
+    @Test
+    void exportarPdf_SinAutenticacion_Retorna401() throws Exception {
+        mockMvc.perform(get("/api/reportes/gerencial/exportar/pdf"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(exportService);
     }
 
     // usuario sin autenticar no puede ver el resumen gerencial

@@ -9,7 +9,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bexai.reportservice.dto.ArchivoReporte;
@@ -56,12 +55,13 @@ public class ReporteGerencialController {
     }
 
     // reporte en excel
-    @GetMapping("/exportar")
-    public ResponseEntity<byte[]> exportar(@RequestParam(defaultValue = "xlsx") String formato) {
-        ArchivoReporte archivo = exportService.exportar(formato);
+    @GetMapping("/exportar/pdf")
+    public ResponseEntity<byte[]> exportarPdf() {
+        ArchivoReporte archivo = exportService.exportarPdf();
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(archivo.getNombre()).build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .contentType(MediaType.parseMediaType(archivo.getContentType()))
                 .body(archivo.getContenido());
     }
