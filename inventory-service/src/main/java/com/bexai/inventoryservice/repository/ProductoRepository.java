@@ -1,5 +1,6 @@
 package com.bexai.inventoryservice.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -13,6 +14,7 @@ import com.bexai.inventoryservice.model.Producto;
 public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     Optional<Producto> findBySkuIgnoreCase(String sku);
+    List<Producto> findByActivoTrue();
     boolean existsBySkuIgnoreCase(String sku);
     boolean existsByEan13(String ean13);
     boolean existsByEan13AndIdNot(String ean13, Long id);

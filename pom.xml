@@ -23,7 +23,6 @@
     <module>api-gateway</module>
     <module>auth-service</module>
     <module>inventory-service</module>
-    <module>report-service</module>
   </modules>
 
   <properties>
