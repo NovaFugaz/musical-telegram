@@ -13,7 +13,11 @@
 
   <artifactId>inventory-service</artifactId>
   <name>inventory-service</name>
-  <description>Servicio de inventario: stock, movimientos, conteos y alertas de BexAI Inventario</description>
+  <description>Servicio de inventario: catálogo, stock, movimientos, conteos, alertas y reportes de BexAI Inventario</description>
+
+  <properties>
+    <openpdf.version>2.0.3</openpdf.version>
+  </properties>
 
   <dependencies>
     <dependency>
@@ -69,6 +73,13 @@
       <artifactId>jjwt-jackson</artifactId>
       <version>0.12.6</version>
       <scope>runtime</scope>
+    </dependency>
+
+    <!-- Exportación a PDF -->
+    <dependency>
+      <groupId>com.github.librepdf</groupId>
+      <artifactId>openpdf</artifactId>
+      <version>${openpdf.version}</version>
     </dependency>
 
     <!-- Tests -->
