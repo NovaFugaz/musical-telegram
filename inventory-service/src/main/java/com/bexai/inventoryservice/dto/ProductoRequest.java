@@ -34,6 +34,24 @@ public class ProductoRequest {
     private Double valor;
 
     @NotNull(message = "El stock mínimo es obligatorio")
-    @PositiveOrZero(message = "El stock mínimo no puede ser negativo")
+    @PositiveOrZero(message = "El stock de la tienda no puede ser negativo")
     private Integer stockMinimo;
+
+    private Boolean activo;
+    private Long sucursalId;
+
+    @PositiveOrZero(message = "El stock de tienda no puede ser negativo")
+    private Integer stockTienda;
+
+    @Size(max = 10, message = "El pasillo no puede superar los 10 caracteres")
+    private String pasillo;
+
+    @Size(max = 10, message = "El estante no puede superar los 10 caracteres")
+    private String estante;
+
+    @Size(max = 10, message = "El nivel no puede superar los 10 caracteres")
+    private String nivel;
+
+    @Size(max = 10, message = "La zona no puede superar los 10 caracteres")
+    private String zona;
 }

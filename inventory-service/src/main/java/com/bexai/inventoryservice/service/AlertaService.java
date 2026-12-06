@@ -81,7 +81,22 @@ public class AlertaService {
         return toResponse(alertaRepository.save(alerta));
     }
 
+    @Transactional
+    public void eliminar(String id) {
+        Alerta alerta = alertaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Alerta no encontrada: " + id));
+        alertaRepository.delete(alerta);
+        log.info("Alerta eliminada: {}", id);
+    }
+
     private AlertaResponse toResponse(Alerta a) {
+        String fechaFormateada = a.getFechaHora() != null
+                ? a.getFechaHora().toLocalDate().format(FECHA_FMT)
+                : null;
+        String horaFormateada = a.getFechaHora() != null
+                ? a.getFechaHora().toLocalTime().format(HORA_FMT)
+                : null;
+
         return AlertaResponse.builder()
                 .id(a.getId())
                 .tituloAlerta(a.getTituloAlerta())
@@ -92,8 +107,10 @@ public class AlertaService {
                 .stockRequerido(a.getStockRequerido())
                 .ubicacionNombre(a.getUbicacionNombre())
                 .severidad(a.getSeveridad())
-                .fechaIso(a.getFechaHora().toLocalDate().format(FECHA_FMT))
-                .horaIso(a.getFechaHora().toLocalTime().format(HORA_FMT))
+                .fechaIso(fechaFormateada)
+                .horaIso(horaFormateada)
+                .fecha(fechaFormateada)
+                .hora(horaFormateada)
                 .fechaHora(a.getFechaHora())
                 .atendida(a.getAtendida())
                 .build();

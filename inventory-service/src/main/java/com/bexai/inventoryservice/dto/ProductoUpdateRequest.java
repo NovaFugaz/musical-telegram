@@ -31,4 +31,6 @@ public class ProductoUpdateRequest {
     @NotNull(message = "El stock mínimo es obligatorio")
     @PositiveOrZero(message = "El stock mínimo no puede ser negativo")
     private Integer stockMinimo;
+
+    private Boolean activo;
 }

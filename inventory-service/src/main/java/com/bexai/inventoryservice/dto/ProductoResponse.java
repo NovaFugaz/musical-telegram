@@ -1,6 +1,7 @@
 package com.bexai.inventoryservice.dto;
 
 import com.bexai.inventoryservice.enums.UnidadMedida;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -21,4 +22,22 @@ public class ProductoResponse {
     private Double valor;
     private Integer stockMinimo;
     private Boolean activo;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Long sucursalId;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer stockTienda;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String pasillo;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String estante;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String nivel;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String zona;
 }
