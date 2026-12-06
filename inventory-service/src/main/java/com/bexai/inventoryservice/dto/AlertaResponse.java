@@ -27,4 +27,6 @@ public class AlertaResponse {
     private String horaIso;
     private LocalDateTime fechaHora;
     private Boolean atendida;
+    private String fecha;
+    private String hora;
 }
