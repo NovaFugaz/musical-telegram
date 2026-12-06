@@ -3,6 +3,8 @@ package com.bexai.inventoryservice.service;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bexai.inventoryservice.dto.SolicitudEstadoRequest;
 import com.bexai.inventoryservice.dto.SolicitudRequest;
 import com.bexai.inventoryservice.dto.SolicitudResponse;
+import com.bexai.inventoryservice.dto.SolicitudUpdateRequest;
+import com.bexai.inventoryservice.exception.EstadoInvalidoException;
 import com.bexai.inventoryservice.exception.RecursoNoEncontradoException;
 import com.bexai.inventoryservice.model.SolicitudReposicion;
 import com.bexai.inventoryservice.repository.SolicitudReposicionRepository;
@@ -21,6 +25,10 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Slf4j
 public class SolicitudReposicionService {
+
+    private static final Map<String, Set<String>> TRANSICIONES = Map.of(
+            "Pendiente", Set.of("Aprobada", "Cancelada"),
+            "Aprobada", Set.of("En Tránsito", "Cancelada"));
 
     private final SolicitudReposicionRepository solicitudRepository;
 
@@ -50,12 +58,48 @@ public class SolicitudReposicionService {
     }
 
     @Transactional
+    public SolicitudResponse actualizar(Long id, SolicitudUpdateRequest request) {
+        SolicitudReposicion s = buscar(id);
+        exigirPendiente(s, "editada");
+        s.setCantidad(request.getCantidad());
+        s.setDestino(request.getDestino());
+        s.setPrioridad(request.getPrioridad());
+        s.setObservacion(request.getObservacion());
+        log.info("Solicitud {} editada", id);
+        return toResponse(solicitudRepository.save(s));
+    }
+
+    @Transactional
     public SolicitudResponse actualizarEstado(Long id, SolicitudEstadoRequest request) {
-        SolicitudReposicion solicitud = solicitudRepository.findById(id)
+        SolicitudReposicion s = buscar(id);
+        String nuevo = request.getEstado();
+        if (!TRANSICIONES.getOrDefault(s.getEstado(), Set.of()).contains(nuevo)) {
+            throw new EstadoInvalidoException(
+                    "Transición no permitida: " + s.getEstado() + " -> " + nuevo);
+        }
+        s.setEstado(nuevo);
+        log.info("Solicitud {} -> estado={}", id, nuevo);
+        return toResponse(solicitudRepository.save(s));
+    }
+
+    @Transactional
+    public void eliminar(Long id) {
+        SolicitudReposicion s = buscar(id);
+        exigirPendiente(s, "eliminada");
+        solicitudRepository.delete(s);
+        log.info("Solicitud {} eliminada", id);
+    }
+
+    private SolicitudReposicion buscar(Long id) {
+        return solicitudRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Solicitud no encontrada: " + id));
-        solicitud.setEstado(request.getEstado());
-        log.info("Solicitud {} -> estado={}", id, request.getEstado());
-        return toResponse(solicitudRepository.save(solicitud));
+    }
+
+    private void exigirPendiente(SolicitudReposicion s, String accion) {
+        if (!"Pendiente".equals(s.getEstado())) {
+            throw new EstadoInvalidoException(
+                    "La solicitud solo puede ser " + accion + " si está Pendiente (estado actual: " + s.getEstado() + ")");
+        }
     }
 
     private SolicitudResponse toResponse(SolicitudReposicion s) {

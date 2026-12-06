@@ -22,4 +22,5 @@ public class ConteoResponse {
     private Long sucursalId;
     private String fechaIso;
     private LocalDateTime fechaHora;
+    private String estado;
 }

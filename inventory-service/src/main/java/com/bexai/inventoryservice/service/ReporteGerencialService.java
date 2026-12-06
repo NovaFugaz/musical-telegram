@@ -24,11 +24,13 @@ import com.bexai.inventoryservice.dto.ReporteItemTiendaResponse;
 import com.bexai.inventoryservice.enums.EstadoStock;
 import com.bexai.inventoryservice.enums.NivelOcupacion;
 import com.bexai.inventoryservice.enums.SeveridadAlerta;
+import com.bexai.inventoryservice.exception.RecursoNoEncontradoException;
 import com.bexai.inventoryservice.model.Alerta;
 import com.bexai.inventoryservice.model.ConteoFisico;
 import com.bexai.inventoryservice.model.InventarioSucursal;
 import com.bexai.inventoryservice.model.Producto;
 import com.bexai.inventoryservice.model.SolicitudReposicion;
+import com.bexai.inventoryservice.model.Sucursal;
 import com.bexai.inventoryservice.model.Ubicacion;
 import com.bexai.inventoryservice.repository.ReporteRepository;
 
@@ -47,8 +49,15 @@ public class ReporteGerencialService {
     @Value("${report.capacidad.default-unidades:200}")
     private long capacidadPorDefecto;
 
+    @Value("${report.cuadratura.meta:99.0}")
+    private double metaCuadratura;
+
     public ReporteGerencialSummaryResponse summary() {
-        return summary(reporteRepository.cargarDatos());
+        return summary(reporteRepository.cargarDatos(), null);
+    }
+
+    public ReporteGerencialSummaryResponse summary(Long sucursalId) {
+        return summary(reporteRepository.cargarDatos(), sucursalId);
     }
 
     public List<CapacidadCentroResponse> capacidadCentros() {
@@ -59,11 +68,20 @@ public class ReporteGerencialService {
         return tiendas(reporteRepository.cargarDatos());
     }
 
+    public List<ReporteItemTiendaResponse> tiendas(Long sucursalId) {
+        return tiendas(filtrarPorSucursal(reporteRepository.cargarDatos(), sucursalId));
+    }
+
     public BalanceAnioVsMesResponse balance() {
         return balance(reporteRepository.cargarDatos());
     }
 
     public ReporteGerencialSummaryResponse summary(DatosReporte d) {
+        return summary(d, null);
+    }
+
+    public ReporteGerencialSummaryResponse summary(DatosReporte datos, Long sucursalId) {
+        DatosReporte d = filtrarPorSucursal(datos, sucursalId);
         Map<String, Producto> productos = indexarProductos(d);
         LocalDate hoy = LocalDate.now();
 
@@ -103,6 +121,16 @@ public class ReporteGerencialService {
         List<ConteoFisico> conteosMes = filtrar(d.getConteos(), ConteoFisico::getFechaHora,
                 f -> enMes(f, hoy.getYear(), hoy.getMonthValue()));
 
+        long capacidadRed = capacidadPorDefecto * d.getSucursales().size();
+        double ocupacionRed = (capacidadRed > 0) ? redondear(unidades * 100.0 / capacidadRed, 1) : 0.0;
+
+        LocalDate mesPrevio = hoy.minusMonths(1);
+        List<ConteoFisico> conteosMesPrevio = filtrar(d.getConteos(), ConteoFisico::getFechaHora,
+                f -> enMes(f, mesPrevio.getYear(), mesPrevio.getMonthValue()));
+        double variacion = (!conteosMes.isEmpty() && !conteosMesPrevio.isEmpty())
+                ? redondear(porcentajeCuadratura(conteosMes) - porcentajeCuadratura(conteosMesPrevio), 1)
+                : 0.0;
+
         return ReporteGerencialSummaryResponse.builder()
                 .totalSucursales(d.getSucursales().size())
                 .totalProductosActivos(d.getProductos().size())
@@ -115,6 +143,11 @@ public class ReporteGerencialService {
                 .solicitudesPendientes(pendientes.size())
                 .solicitudesUrgentes(urgentes)
                 .mermaValorizadaMes(redondear(mermaValorizada(conteosMes, productos), 2))
+                .capacidadRedTotales(capacidadRed)
+                .porcentajeOcupacionRed(ocupacionRed)
+                .porcentajeCuadratura(porcentajeCuadratura(d.getConteos()))
+                .variacionCuadratura(variacion)
+                .metaCuadratura(metaCuadratura)
                 .generadoEn(LocalDateTime.now())
                 .build();
     }
@@ -144,6 +177,7 @@ public class ReporteGerencialService {
                             .capacidadMaximaUnidades(capacidadPorDefecto)
                             .porcentajeOcupacion(porcentaje)
                             .nivel(nivelDe(porcentaje))
+                            .estado(estadoCapacidad(porcentaje))
                             .build();
                 })
                 .sorted(Comparator.comparing(CapacidadCentroResponse::getPorcentajeOcupacion, Comparator.reverseOrder()))
@@ -239,6 +273,44 @@ public class ReporteGerencialService {
                 .solicitudesMes(solicitudesMes)
                 .porcentajeMermaMesSobreAnio(porcentaje)
                 .build();
+    }
+
+    private DatosReporte filtrarPorSucursal(DatosReporte d, Long sucursalId) {
+        if (sucursalId == null) {
+            return d;
+        }
+        List<Sucursal> sucursales = d.getSucursales().stream()
+                .filter(s -> Objects.equals(s.getIdSucursal(), sucursalId))
+                .toList();
+        if (sucursales.isEmpty()) {
+            throw new RecursoNoEncontradoException("Sucursal no encontrada: " + sucursalId);
+        }
+        return DatosReporte.builder()
+                .sucursales(sucursales)
+                .productos(d.getProductos())
+                .stock(d.getStock().stream()
+                        .filter(s -> Objects.equals(s.getSucursalId(), sucursalId)).toList())
+                .alertas(d.getAlertas())
+                .conteos(d.getConteos().stream()
+                        .filter(c -> Objects.equals(c.getSucursalId(), sucursalId)).toList())
+                .solicitudes(d.getSolicitudes().stream()
+                        .filter(s -> Objects.equals(s.getSucursalId(), sucursalId)).toList())
+                .build();
+    }
+
+    private double porcentajeCuadratura(List<ConteoFisico> conteos) {
+        if (conteos.isEmpty()) {
+            return 0.0;
+        }
+        long sinDiferencia = conteos.stream().filter(c -> nz(c.getDiferencia()) == 0).count();
+        return redondear(sinDiferencia * 100.0 / conteos.size(), 1);
+    }
+
+    private String estadoCapacidad(double porcentaje) {
+        if (porcentaje >= 90) {
+            return "CRITICO";
+        }
+        return (porcentaje >= 75) ? "ALERTA" : "OK";
     }
 
     private Map<String, Producto> indexarProductos(DatosReporte d) {

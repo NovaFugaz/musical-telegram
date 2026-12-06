@@ -8,7 +8,7 @@ import lombok.Data;
 public class SolicitudEstadoRequest {
 
     @NotBlank(message = "El estado es obligatorio")
-    @Pattern(regexp = "^(Pendiente|Aprobada|En Tránsito|Completada)$",
-            message = "Estado inválido (Pendiente, Aprobada, En Tránsito o Completada)")
+    @Pattern(regexp = "^(Pendiente|Aprobada|En Tránsito|Completada|Cancelada)$",
+        message = "Estado inválido (Pendiente, Aprobada, En Tránsito, Completada o Cancelada)")
     private String estado;
 }
