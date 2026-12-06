@@ -24,4 +24,10 @@ public class ReporteGerencialSummaryResponse {
     private Integer solicitudesUrgentes;
     private Double mermaValorizadaMes;
     private LocalDateTime generadoEn;
+
+    private Long capacidadRedTotales;
+    private Double porcentajeOcupacionRed;
+    private Double porcentajeCuadratura;
+    private Double variacionCuadratura;
+    private Double metaCuadratura;
 }

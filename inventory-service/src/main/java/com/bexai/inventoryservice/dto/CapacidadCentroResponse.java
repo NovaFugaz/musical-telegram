@@ -22,4 +22,5 @@ public class CapacidadCentroResponse {
     private Long capacidadMaximaUnidades;
     private Double porcentajeOcupacion;
     private NivelOcupacion nivel;
+    private String estado;
 }

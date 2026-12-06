@@ -61,8 +61,8 @@ public class SolicitudReposicion {
     private String observacion;
 
     @NotBlank(message = "El estado es obligatorio")
-    @Pattern(regexp = "^(Pendiente|Aprobada|En Tránsito|Completada)$",
-             message = "Estado inválido")
+    @Pattern(regexp = "^(Pendiente|Aprobada|En Tránsito|Completada|Cancelada)$",
+         message = "Estado inválido")
     @Column(nullable = false)
     private String estado = "Pendiente";
 

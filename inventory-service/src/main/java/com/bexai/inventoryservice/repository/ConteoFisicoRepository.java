@@ -9,4 +9,6 @@ import com.bexai.inventoryservice.model.ConteoFisico;
 public interface ConteoFisicoRepository extends JpaRepository<ConteoFisico, Long> {
 
     List<ConteoFisico> findBySucursalIdOrderByFechaHoraDesc(Long sucursalId);
+
+    List<ConteoFisico> findBySucursalIdAndEstadoOrderByFechaHoraDesc(Long sucursalId, String estado);
 }

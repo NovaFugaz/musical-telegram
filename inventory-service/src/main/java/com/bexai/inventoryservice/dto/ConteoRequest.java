@@ -29,4 +29,6 @@ public class ConteoRequest {
 
     @NotNull(message = "La sucursal es obligatoria")
     private Long sucursalId;
+
+    private String fechaIso;
 }

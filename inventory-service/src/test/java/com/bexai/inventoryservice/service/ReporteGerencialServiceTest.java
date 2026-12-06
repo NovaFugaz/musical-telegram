@@ -2,6 +2,7 @@ package com.bexai.inventoryservice.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -28,6 +29,7 @@ import com.bexai.inventoryservice.dto.ReporteGerencialSummaryResponse;
 import com.bexai.inventoryservice.dto.ReporteItemTiendaResponse;
 import com.bexai.inventoryservice.enums.NivelOcupacion;
 import com.bexai.inventoryservice.enums.SeveridadAlerta;
+import com.bexai.inventoryservice.exception.RecursoNoEncontradoException;
 import com.bexai.inventoryservice.model.Alerta;
 import com.bexai.inventoryservice.model.ConteoFisico;
 import com.bexai.inventoryservice.model.InventarioSucursal;
@@ -455,5 +457,49 @@ class ReporteGerencialServiceTest {
         assertEquals(0.0, b.getPorcentajeMermaMesSobreAnio(), 0.001);
 
         verifyNoInteractions(reporteRepository);
+    }
+
+    @Test
+    void summary_CalculaCapacidadOcupacionYCuadratura() {
+        LocalDateTime ahora = LocalDateTime.now();
+        Sucursal s1 = new Sucursal(); s1.setIdSucursal(1L);
+        Sucursal s2 = new Sucursal(); s2.setIdSucursal(2L);
+        ReflectionTestUtils.setField(reporteService, "metaCuadratura", 99.0);
+        DatosReporte datos = DatosReporte.builder()
+                .sucursales(List.of(s1, s2)).productos(List.of())
+                .stock(List.of(stock("SKU-1", 1L, 100), stock("SKU-1", 2L, 50)))
+                .alertas(List.of())
+                .conteos(List.of(conteo("SKU-1", 0, ahora), conteo("SKU-1", 0, ahora),
+                        conteo("SKU-1", 0, ahora), conteo("SKU-1", -2, ahora)))
+                .solicitudes(List.of()).build();
+        when(reporteRepository.cargarDatos()).thenReturn(datos);
+
+        ReporteGerencialSummaryResponse r = reporteService.summary();
+
+        assertEquals(400L, r.getCapacidadRedTotales());
+        assertEquals(37.5, r.getPorcentajeOcupacionRed());
+        assertEquals(75.0, r.getPorcentajeCuadratura());
+        assertEquals(99.0, r.getMetaCuadratura());
+    }
+
+    @Test
+    void summary_SucursalInexistente_Lanza404() {
+        Sucursal s1 = new Sucursal(); s1.setIdSucursal(1L);
+        DatosReporte datos = DatosReporte.builder()
+                .sucursales(List.of(s1)).productos(List.of()).stock(List.of())
+                .alertas(List.of()).conteos(List.of()).solicitudes(List.of()).build();
+        when(reporteRepository.cargarDatos()).thenReturn(datos);
+        assertThrows(RecursoNoEncontradoException.class, () -> reporteService.summary(99L));
+    }
+
+    @Test
+    void capacidadCentros_AgregaEstadoSegunPorcentaje() {
+        Sucursal s1 = new Sucursal(); s1.setIdSucursal(1L);
+        DatosReporte datos = DatosReporte.builder()
+                .sucursales(List.of(s1)).productos(List.of())
+                .stock(List.of(stock("SKU-1", 1L, 190)))   // 190/200 = 95 %
+                .alertas(List.of()).conteos(List.of()).solicitudes(List.of()).build();
+
+        assertEquals("CRITICO", reporteService.capacidadCentros(datos).get(0).getEstado());
     }
 }

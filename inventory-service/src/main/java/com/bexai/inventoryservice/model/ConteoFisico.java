@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -61,4 +62,10 @@ public class ConteoFisico {
     @NotNull(message = "La fecha y hora son obligatorias")
     @Column(nullable = false)
     private LocalDateTime fechaHora;
+
+    @NotBlank(message = "El estado es obligatorio")
+    @Pattern(regexp = "^(Pendiente|Aprobado|Rechazado)$", message = "Estado inválido")
+    @Column(nullable = false, length = 20,
+            columnDefinition = "varchar(20) not null default 'Aprobado'")
+    private String estado = "Pendiente";
 }

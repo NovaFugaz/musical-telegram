@@ -64,11 +64,11 @@ SET titulo_alerta = EXCLUDED.titulo_alerta,
     atendida = EXCLUDED.atendida;
 
 -- 3. Conteos físicos (Diferencias de stock)
-INSERT INTO conteos_fisicos (sku, stock_teorico, conteo_fisico, diferencia, motivo, operador_codigo, sucursal_id, fecha_hora)
+INSERT INTO conteos_fisicos (sku, stock_teorico, conteo_fisico, diferencia, motivo, operador_codigo, sucursal_id, fecha_hora, estado)
 VALUES
-    ('SKU-7704219', 24, 21, -3, 'Merma / Daño', 'OP-1001', 1, '2024-05-20 14:00:00'),
-    ('SKU-8841920', 8,  3,  -5, 'Error previo', 'OP-1001', 1, '2024-05-20 15:30:00'),
-    ('SKU-3361284', 25, 20, -5, 'Traspaso no registrado', 'OP-1004', 1, '2024-05-19 11:20:00');
+    ('SKU-7704219', 24, 21, -3, 'Merma / Daño', 'OP-1001', 1, '2024-05-20 14:00:00', 'Pendiente'),
+    ('SKU-8841920', 8,  3,  -5, 'Error previo', 'OP-1001', 1, '2024-05-20 15:30:00', 'Pendiente'),
+    ('SKU-3361284', 25, 20, -5, 'Traspaso no registrado', 'OP-1004', 1, '2024-05-19 11:20:00', 'Pendiente');
 
 -- 4. Solicitudes de reposición
 INSERT INTO solicitudes_reposicion (sku, nombre_producto, cantidad, destino, prioridad, observacion, estado, fecha_iso, sucursal_id)

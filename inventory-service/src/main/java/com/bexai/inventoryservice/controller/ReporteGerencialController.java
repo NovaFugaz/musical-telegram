@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bexai.inventoryservice.dto.ArchivoReporte;
@@ -29,12 +30,6 @@ public class ReporteGerencialController {
 
     private final ReporteGerencialService reporteService;
     private final ReporteExportService exportService;
-
-    // general
-    @GetMapping("/summary")
-    public ResponseEntity<ReporteGerencialSummaryResponse> summary() {
-        return ResponseEntity.ok(reporteService.summary());
-    }
 
     // sucursales capacidad
     @GetMapping("/capacidad-centros")
@@ -64,5 +59,14 @@ public class ReporteGerencialController {
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .contentType(MediaType.parseMediaType(archivo.getContentType()))
                 .body(archivo.getContenido());
+    }
+
+    // resumen
+    @GetMapping("/summary")
+    public ResponseEntity<ReporteGerencialSummaryResponse> summary(
+            @RequestParam(required = false) Long sucursalId) {
+        return ResponseEntity.ok(sucursalId == null
+                ? reporteService.summary()
+                : reporteService.summary(sucursalId));
     }
 }
