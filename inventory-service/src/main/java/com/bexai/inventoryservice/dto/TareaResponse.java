@@ -20,4 +20,6 @@ public class TareaResponse {
     private AccionTarea accion;
     private TipoTarea tipo;
     private Long sucursalId;
+    private String pasillo;
+    private boolean completada;
 }

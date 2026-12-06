@@ -45,4 +45,10 @@ public class TareaController {
             @Valid @RequestBody TareaAccionRequest request) {
         return ResponseEntity.ok(tareaService.actualizarAccion(id, request));
     }
+
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    @PatchMapping("/{id}/completar")
+    public ResponseEntity<TareaResponse> completar(@PathVariable Long id) {
+        return ResponseEntity.ok(tareaService.completar(id));
+    }
 }

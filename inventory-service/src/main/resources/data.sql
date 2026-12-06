@@ -65,10 +65,21 @@ SET titulo_alerta = EXCLUDED.titulo_alerta,
 
 -- 3. Conteos físicos (Diferencias de stock)
 INSERT INTO conteos_fisicos (sku, stock_teorico, conteo_fisico, diferencia, motivo, operador_codigo, sucursal_id, fecha_hora, estado)
-VALUES
-    ('SKU-7704219', 24, 21, -3, 'Merma / Daño', 'OP-1001', 1, '2024-05-20 14:00:00', 'Pendiente'),
-    ('SKU-8841920', 8,  3,  -5, 'Error previo', 'OP-1001', 1, '2024-05-20 15:30:00', 'Pendiente'),
-    ('SKU-3361284', 25, 20, -5, 'Traspaso no registrado', 'OP-1004', 1, '2024-05-19 11:20:00', 'Pendiente');
+SELECT v.sku, v.stock_teorico, v.conteo_fisico, v.diferencia, v.motivo, v.operador_codigo, v.sucursal_id,
+       v.fecha_hora::timestamp, v.estado
+FROM (VALUES
+    ('SKU-7704219', 24, 21, -3, 'Merma / Daño',          'OP-1001', 1, '2024-05-20 14:00:00', 'Pendiente'),
+    ('SKU-8841920',  8,  3, -5, 'Error previo',          'OP-1001', 1, '2024-05-20 15:30:00', 'Pendiente'),
+    ('SKU-3361284', 25, 20, -5, 'Traspaso no registrado','OP-1004', 1, '2024-05-19 11:20:00', 'Pendiente'),
+    ('SKU-8841920',  2,  1, -1, 'Error previo',          'OP-1005', 2, '2024-05-20 10:00:00', 'Pendiente'),
+    ('SKU-7704219', 15, 15,  0, 'Sin diferencia',        'OP-1005', 2, '2024-05-20 10:30:00', 'Aprobado')
+) AS v(sku, stock_teorico, conteo_fisico, diferencia, motivo, operador_codigo, sucursal_id, fecha_hora, estado)
+WHERE NOT EXISTS (
+    SELECT 1 FROM conteos_fisicos c
+    WHERE c.sku = v.sku
+      AND c.operador_codigo = v.operador_codigo
+      AND c.fecha_hora = v.fecha_hora::timestamp
+);
 
 -- 4. Solicitudes de reposición
 INSERT INTO solicitudes_reposicion (sku, nombre_producto, cantidad, destino, prioridad, observacion, estado, fecha_iso, sucursal_id)
@@ -77,8 +88,28 @@ VALUES
     ('SKU-8841920', 'Taladro Percutor Inalámbrico 20V Dewalt', 15, 'Proveedor Directo', 'Normal', 'Stock actual (3 u.) bajo stock mínimo (8 u.)', 'En Tránsito', '2024-05-19 16:00:00', 1);
 
 -- 5. Tareas iniciales de operadores
-INSERT INTO tareas (operador_codigo, titulo, detalle, accion, tipo, sucursal_id)
-VALUES
-    ('OP-1001', 'Conteo Diario Pasillo 04', '12 SKUs pendientes de validación física', 'CONTINUAR', 'CONTEO', 1),
-    ('OP-1001', 'Verificar Quiebre SKU-3361284', 'Validar si quedan unidades en bodega posterior', 'REVISAR', 'RECONTEO', 1),
-    ('OP-1001', 'Recepción Camión Bodega Central', 'Revisión de bultos según Orden #44821', 'INICIAR', 'RECEPCION', 1);
+INSERT INTO tareas (operador_codigo, titulo, detalle, accion, tipo, sucursal_id, pasillo)
+SELECT v.operador_codigo, v.titulo, v.detalle, v.accion, v.tipo, v.sucursal_id, v.pasillo
+FROM (VALUES
+    ('OP-1001', 'Conteo Diario Pasillo 04',        '12 SKUs pendientes de validación física',        'CONTINUAR', 'CONTEO',    1, 'B-04'),
+    ('OP-1001', 'Verificar Quiebre SKU-3361284',   'Validar si quedan unidades en bodega posterior', 'REVISAR',   'RECONTEO',  1, 'B-02'),
+    ('OP-1001', 'Recepción Camión Bodega Central', 'Revisión de bultos según Orden #44821',          'INICIAR',   'RECEPCION', 1, NULL),
+
+    ('OP-1004', 'Conteo Pasillo: A-12',            '0 / 1 SKUs verificados',                         'INICIAR',   'CONTEO',    1, 'A-12'),
+    ('OP-1004', 'Revisar Lote: #D207',             '1 SKU pendiente de revisión',                    'REVISAR',   'RECONTEO',  1, 'B-04'),
+    ('OP-1004', 'Recepción Pallet MP-210',         'Muelle 1 · En espera de escaneo',                'INICIAR',   'RECEPCION', 1, NULL),
+
+    ('OP-1005', 'Conteo Pasillo: B-02',            '0 / 1 SKUs verificados',                         'INICIAR',   'CONTEO',    2, 'B-02'),
+    ('OP-1005', 'Recontar Lote: #F118',            'Discrepancia detectada (-1 u.)',                 'REVISAR',   'RECONTEO',  2, 'A-12'),
+
+    ('OP-1007', 'Conteo Pasillo: A-12',            '0 / 1 SKUs verificados',                         'INICIAR',   'CONTEO',    3, 'A-12'),
+    ('OP-1007', 'Conteo Pasillo: B-02',            '0 / 1 SKUs verificados',                         'INICIAR',   'CONTEO',    3, 'B-02'),
+    ('OP-1007', 'Recepción Pallet MP-305',         'Muelle 3 · En espera de escaneo',                'INICIAR',   'RECEPCION', 3, NULL)
+) AS v(operador_codigo, titulo, detalle, accion, tipo, sucursal_id, pasillo)
+WHERE NOT EXISTS (
+    SELECT 1 FROM tareas t
+    WHERE t.operador_codigo = v.operador_codigo AND t.titulo = v.titulo
+);
+
+UPDATE tareas SET pasillo = 'B-04' WHERE titulo = 'Conteo Diario Pasillo 04'      AND pasillo IS NULL;
+UPDATE tareas SET pasillo = 'B-02' WHERE titulo = 'Verificar Quiebre SKU-3361284' AND pasillo IS NULL;

@@ -56,4 +56,11 @@ public class Tarea {
     @NotNull(message = "La sucursal es obligatoria")
     @Column(nullable = false)
     private Long sucursalId;
+
+    @Size(max = 20)
+    @Column(length = 20)
+    private String pasillo;
+
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
+    private boolean completada = false;
 }

@@ -43,7 +43,16 @@ public class TareaService {
         return toResponse(tareaRepository.save(tarea));
     }
 
-    private TareaResponse toResponse(Tarea t) {
+    @Transactional
+    public TareaResponse completar(Long id) {
+        Tarea tarea = tareaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Tarea no encontrada: " + id));
+        tarea.setCompletada(true);
+        log.info("Tarea {} completada", id);
+        return toResponse(tareaRepository.save(tarea));
+    }
+
+        private TareaResponse toResponse(Tarea t) {
         return TareaResponse.builder()
                 .id(t.getId())
                 .operadorCodigo(t.getOperadorCodigo())
@@ -52,6 +61,9 @@ public class TareaService {
                 .accion(t.getAccion())
                 .tipo(t.getTipo())
                 .sucursalId(t.getSucursalId())
+                .pasillo(t.getPasillo())
+                .completada(t.isCompletada())
                 .build();
     }
+
 }
