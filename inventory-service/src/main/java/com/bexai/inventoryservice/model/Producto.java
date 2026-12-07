@@ -37,8 +37,9 @@ public class Producto {
     @Column(unique = true, nullable = false, length = 50)
     private String sku;
 
-    @Pattern(regexp = "^\\d{13}$", message = "El EAN-13 debe tener 13 dígitos")
-    @Column(length = 13)
+    @Pattern(regexp = "^$|^(\\d{8}|\\d{13}|[A-Za-z0-9\\-_]{4,50})$",
+            message = "El código de barras o QR debe tener 8 o 13 dígitos, o entre 4 y 50 caracteres")
+    @Column(length = 50)
     private String ean13;
 
     @NotBlank(message = "El nombre del producto es obligatorio")

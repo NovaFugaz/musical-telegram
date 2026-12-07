@@ -18,7 +18,9 @@ import com.bexai.inventoryservice.exception.EstadoInvalidoException;
 import com.bexai.inventoryservice.exception.RecursoNoEncontradoException;
 import com.bexai.inventoryservice.exception.ReglaNegocioException;
 import com.bexai.inventoryservice.model.ConteoFisico;
+import com.bexai.inventoryservice.model.InventarioSucursal;
 import com.bexai.inventoryservice.repository.ConteoFisicoRepository;
+import com.bexai.inventoryservice.repository.InventarioSucursalRepository;
 import com.bexai.inventoryservice.repository.ProductoRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -34,6 +36,7 @@ public class ConteoFisicoService {
     private final ConteoFisicoRepository conteoRepository;
     private final ProductoRepository productoRepository;
     private final ProductoService productoService;
+    private final InventarioSucursalRepository inventarioRepository;
 
     @Transactional(readOnly = true)
     public List<ConteoResponse> listarPorSucursal(Long sucursalId) {
@@ -42,14 +45,16 @@ public class ConteoFisicoService {
 
     @Transactional(readOnly = true)
     public List<ConteoResponse> listar(Long sucursalId, String estado, Boolean soloDescalces) {
-        boolean filtraEstado = estado != null && !estado.isBlank();
-        boolean descalces = (soloDescalces != null) ? soloDescalces : filtraEstado;
+        boolean pedirTodos = estado != null && "todos".equalsIgnoreCase(estado.trim());
+        String estadoEfectivo = (estado == null || estado.isBlank()) ? "Pendiente" : estado;
+        boolean descalces = (soloDescalces != null) ? soloDescalces : !pedirTodos;
 
         List<ConteoFisico> base;
-        if (filtraEstado) {
-            base = conteoRepository.findBySucursalIdAndEstadoOrderByFechaHoraDesc(sucursalId, normalizarEstado(estado));
-        } else {
+        if (pedirTodos) {
             base = conteoRepository.findBySucursalIdOrderByFechaHoraDesc(sucursalId);
+        } else {
+            base = conteoRepository.findBySucursalIdAndEstadoOrderByFechaHoraDesc(
+                    sucursalId, normalizarEstado(estadoEfectivo));
         }
         return base.stream()
                 .filter(c -> !descalces || nz(c.getDiferencia()) != 0)
@@ -158,6 +163,16 @@ public class ConteoFisicoService {
         return v == null ? 0 : v;
     }
 
+    private String resolverPasillo(ConteoFisico c) {
+        if (inventarioRepository == null || c.getSku() == null || c.getSucursalId() == null) {
+            return null;
+        }
+        return inventarioRepository.findBySkuIgnoreCaseAndSucursalId(c.getSku(), c.getSucursalId())
+                .map(InventarioSucursal::getUbicacion)
+                .map(u -> u.getPasillo())
+                .orElse(null);
+    }
+
     private ConteoResponse toResponse(ConteoFisico c) {
         return ConteoResponse.builder()
                 .id(c.getId())
@@ -167,6 +182,7 @@ public class ConteoFisicoService {
                 .diferencia(c.getDiferencia())
                 .motivo(c.getMotivo())
                 .operadorCodigo(c.getOperadorCodigo())
+                .pasillo(resolverPasillo(c))
                 .sucursalId(c.getSucursalId())
                 .estado(c.getEstado())
                 .fechaIso(c.getFechaHora().toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE))

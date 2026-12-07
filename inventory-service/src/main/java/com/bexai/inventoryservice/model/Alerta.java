@@ -40,7 +40,7 @@ public class Alerta {
     @Column(nullable = false, length = 50)
     private String sku;
 
-    @Column(length = 13)
+    @Column(length = 50)
     private String ean13;
 
     @Size(max = 150)

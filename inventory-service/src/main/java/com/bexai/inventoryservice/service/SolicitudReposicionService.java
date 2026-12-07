@@ -15,7 +15,10 @@ import com.bexai.inventoryservice.dto.SolicitudResponse;
 import com.bexai.inventoryservice.dto.SolicitudUpdateRequest;
 import com.bexai.inventoryservice.exception.EstadoInvalidoException;
 import com.bexai.inventoryservice.exception.RecursoNoEncontradoException;
+import com.bexai.inventoryservice.model.InventarioSucursal;
 import com.bexai.inventoryservice.model.SolicitudReposicion;
+import com.bexai.inventoryservice.model.Ubicacion;
+import com.bexai.inventoryservice.repository.InventarioSucursalRepository;
 import com.bexai.inventoryservice.repository.SolicitudReposicionRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -28,9 +31,11 @@ public class SolicitudReposicionService {
 
     private static final Map<String, Set<String>> TRANSICIONES = Map.of(
             "Pendiente", Set.of("Aprobada", "Cancelada"),
-            "Aprobada", Set.of("En Tránsito", "Cancelada"));
+            "Aprobada", Set.of("En Tránsito", "Completada", "Cancelada"),
+            "En Tránsito", Set.of("Completada", "Cancelada"));
 
     private final SolicitudReposicionRepository solicitudRepository;
+    private final InventarioSucursalRepository inventarioRepository;
 
     @Transactional(readOnly = true)
     public List<SolicitudResponse> listarPorSucursal(Long sucursalId) {
@@ -78,8 +83,28 @@ public class SolicitudReposicionService {
                     "Transición no permitida: " + s.getEstado() + " -> " + nuevo);
         }
         s.setEstado(nuevo);
+        if ("Completada".equals(nuevo) && inventarioRepository != null) {
+            sumarStockRecibido(s);
+        }
         log.info("Solicitud {} -> estado={}", id, nuevo);
         return toResponse(solicitudRepository.save(s));
+    }
+
+    private void sumarStockRecibido(SolicitudReposicion s) {
+        String skuUpper = s.getSku().trim().toUpperCase();
+        InventarioSucursal inv = inventarioRepository
+                .findBySkuIgnoreCaseAndSucursalId(skuUpper, s.getSucursalId())
+                .orElseGet(() -> {
+                    InventarioSucursal nuevo = new InventarioSucursal();
+                    nuevo.setSku(skuUpper);
+                    nuevo.setSucursalId(s.getSucursalId());
+                    nuevo.setStockTienda(0);
+                    nuevo.setUbicacion(new Ubicacion("General", "P-01", "1", "1"));
+                    return nuevo;
+                });
+        int actual = inv.getStockTienda() != null ? inv.getStockTienda() : 0;
+        inv.setStockTienda(actual + (s.getCantidad() != null ? s.getCantidad() : 0));
+        inventarioRepository.save(inv);
     }
 
     @Transactional

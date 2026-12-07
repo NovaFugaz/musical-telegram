@@ -1,6 +1,8 @@
 package com.bexai.inventoryservice.service;
 
+import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -15,11 +17,17 @@ import com.bexai.inventoryservice.dto.ProductoRequest;
 import com.bexai.inventoryservice.dto.ProductoResponse;
 import com.bexai.inventoryservice.dto.ProductoStockRequest;
 import com.bexai.inventoryservice.dto.ProductoUpdateRequest;
+import com.bexai.inventoryservice.enums.SeveridadAlerta;
+import com.bexai.inventoryservice.enums.UnidadMedida;
 import com.bexai.inventoryservice.exception.RecursoDuplicadoException;
 import com.bexai.inventoryservice.exception.RecursoNoEncontradoException;
+import com.bexai.inventoryservice.model.Alerta;
+import com.bexai.inventoryservice.model.ConteoFisico;
 import com.bexai.inventoryservice.model.InventarioSucursal;
 import com.bexai.inventoryservice.model.Producto;
 import com.bexai.inventoryservice.model.Ubicacion;
+import com.bexai.inventoryservice.repository.AlertaRepository;
+import com.bexai.inventoryservice.repository.ConteoFisicoRepository;
 import com.bexai.inventoryservice.repository.InventarioSucursalRepository;
 import com.bexai.inventoryservice.repository.ProductoRepository;
 import com.bexai.inventoryservice.repository.SucursalRepository;
@@ -34,7 +42,6 @@ public class ProductoService {
 
     private static final int TAMANO_MAXIMO = 100;
 
-
     private static final String ZONA_DEFECTO = "General";
     private static final String PASILLO_DEFECTO = "P-01";
     private static final String ESTANTE_DEFECTO = "1";
@@ -43,6 +50,8 @@ public class ProductoService {
     private final ProductoRepository productoRepository;
     private final InventarioSucursalRepository inventarioRepository;
     private final SucursalRepository sucursalRepository;
+    private final ConteoFisicoRepository conteoRepository;
+    private final AlertaRepository alertaRepository;
 
     @Transactional(readOnly = true)
     public PageResponse<ProductoResponse> listar(String q, int page, int size) {
@@ -60,7 +69,7 @@ public class ProductoService {
         if (sucursalId == null) {
             return PageResponse.from(resultado.map(this::toResponse));
         }
-	
+
         Map<String, InventarioSucursal> stockPorSku = inventarioRepository
                 .findBySucursalIdOrderBySkuAsc(sucursalId).stream()
                 .collect(Collectors.toMap(i -> i.getSku().toUpperCase(), i -> i, (a, b) -> a));
@@ -94,12 +103,13 @@ public class ProductoService {
     @Transactional
     public ProductoResponse crear(ProductoRequest request) {
         String sku = request.getSku().trim();
+        String eanLimpio = limpiarEan(request.getEan13());
 
         if (productoRepository.existsBySkuIgnoreCase(sku)) {
             throw new RecursoDuplicadoException("Ya existe un producto con SKU: " + sku);
         }
-        if (request.getEan13() != null && productoRepository.existsByEan13(request.getEan13())) {
-            throw new RecursoDuplicadoException("Ya existe un producto con EAN-13: " + request.getEan13());
+        if (eanLimpio != null && productoRepository.existsByEan13(eanLimpio)) {
+            throw new RecursoDuplicadoException("Ya existe un producto con código de barras/QR: " + eanLimpio);
         }
         if (request.getSucursalId() != null) {
             validarSucursal(request.getSucursalId());
@@ -107,12 +117,12 @@ public class ProductoService {
 
         Producto producto = new Producto();
         producto.setSku(sku);
-        producto.setEan13(request.getEan13());
+        producto.setEan13(eanLimpio);
         producto.setNombre(request.getNombre().trim());
         producto.setDescripcion(request.getDescripcion());
-        producto.setUnidadMedida(request.getUnidadMedida());
-        producto.setValor(request.getValor());
-        producto.setStockMinimo(request.getStockMinimo());
+        producto.setUnidadMedida(request.getUnidadMedida() != null ? request.getUnidadMedida() : UnidadMedida.UN);
+        producto.setValor(request.getValor() != null ? request.getValor() : 0.0);
+        producto.setStockMinimo(request.getStockMinimo() != null ? request.getStockMinimo() : 5);
         producto.setActivo(request.getActivo() != null ? request.getActivo() : true);
 
         Producto guardado = productoRepository.save(producto);
@@ -135,18 +145,27 @@ public class ProductoService {
     @Transactional
     public ProductoResponse actualizar(String sku, ProductoUpdateRequest request) {
         Producto producto = buscarSku(sku);
+        String eanLimpio = limpiarEan(request.getEan13());
 
-        if (request.getEan13() != null
-                && productoRepository.existsByEan13AndIdNot(request.getEan13(), producto.getId())) {
-            throw new RecursoDuplicadoException("Ya existe otro producto con EAN-13: " + request.getEan13());
+        if (eanLimpio != null
+                && productoRepository.existsByEan13AndIdNot(eanLimpio, producto.getId())) {
+            throw new RecursoDuplicadoException("Ya existe otro producto con código de barras/QR: " + eanLimpio);
         }
 
-        producto.setEan13(request.getEan13());
+        if (request.getEan13() != null) {
+            producto.setEan13(eanLimpio);
+        }
         producto.setNombre(request.getNombre().trim());
         producto.setDescripcion(request.getDescripcion());
-        producto.setUnidadMedida(request.getUnidadMedida());
-        producto.setValor(request.getValor());
-        producto.setStockMinimo(request.getStockMinimo());
+        if (request.getUnidadMedida() != null) {
+            producto.setUnidadMedida(request.getUnidadMedida());
+        }
+        if (request.getValor() != null) {
+            producto.setValor(request.getValor());
+        }
+        if (request.getStockMinimo() != null) {
+            producto.setStockMinimo(request.getStockMinimo());
+        }
         if (request.getActivo() != null) {
             producto.setActivo(request.getActivo());
         }
@@ -176,27 +195,94 @@ public class ProductoService {
 
     @Transactional
     public ProductoResponse actualizarStock(String sku, ProductoStockRequest request) {
+        return actualizarStock(sku, request, null);
+    }
+
+    @Transactional
+    public ProductoResponse actualizarStock(String sku, ProductoStockRequest request, String operadorCodigo) {
         Producto producto = buscarSku(sku);
         validarSucursal(request.getSucursalId());
 
         String skuInventario = producto.getSku().toUpperCase();
-        InventarioSucursal inv = inventarioRepository
+        InventarioSucursal existente = inventarioRepository
                 .findBySkuIgnoreCaseAndSucursalId(skuInventario, request.getSucursalId())
-                .orElseGet(() -> {
-                    InventarioSucursal nuevo = new InventarioSucursal();
-                    nuevo.setSku(skuInventario);
-                    nuevo.setSucursalId(request.getSucursalId());
-                    nuevo.setUbicacion(ubicacion(null, null, null, null));
-                    return nuevo;
-                });
+                .orElse(null);
 
+        int stockAnterior = (existente != null && existente.getStockTienda() != null)
+                ? existente.getStockTienda()
+                : 0;
+
+        InventarioSucursal inv = existente != null ? existente : crearInventarioPorDefecto(skuInventario, request.getSucursalId());
         inv.setStockTienda(request.getNuevoStock());
         InventarioSucursal guardado = inventarioRepository.save(inv);
+
+        if (operadorCodigo != null && !operadorCodigo.isBlank() && conteoRepository != null) {
+            int nuevoStock = request.getNuevoStock();
+            int dif = nuevoStock - stockAnterior;
+            ConteoFisico conteo = new ConteoFisico();
+            conteo.setSku(producto.getSku());
+            conteo.setStockTeorico(stockAnterior);
+            conteo.setConteoFisico(nuevoStock);
+            conteo.setDiferencia(dif);
+            conteo.setMotivo(dif == 0 ? "Conteo conforme" : "Rectificación directa");
+            conteo.setOperadorCodigo(operadorCodigo.trim());
+            conteo.setSucursalId(request.getSucursalId());
+            conteo.setFechaHora(LocalDateTime.now());
+            conteo.setEstado("Aprobado");
+            conteoRepository.save(conteo);
+        }
+
+        if (operadorCodigo != null && alertaRepository != null) {
+            verificarYEmitirAlertaStock(producto, guardado);
+        }
 
         log.info("Stock fijado: sku={}, sucursal={}, stock={}", skuInventario, request.getSucursalId(), request.getNuevoStock());
         return toResponse(producto, request.getSucursalId(), guardado);
     }
 
+    private InventarioSucursal crearInventarioPorDefecto(String skuInventario, Long sucursalId) {
+        InventarioSucursal nuevo = new InventarioSucursal();
+        nuevo.setSku(skuInventario);
+        nuevo.setSucursalId(sucursalId);
+        nuevo.setUbicacion(ubicacion(null, null, null, null));
+        return nuevo;
+    }
+
+    private void verificarYEmitirAlertaStock(Producto producto, InventarioSucursal inv) {
+        int stockActual = inv.getStockTienda() != null ? inv.getStockTienda() : 0;
+        int stockMin = producto.getStockMinimo() != null ? producto.getStockMinimo() : 0;
+        if (stockActual > stockMin) {
+            return;
+        }
+        if (alertaRepository.existsBySkuIgnoreCaseAndAtendidaFalse(producto.getSku())) {
+            return;
+        }
+        Ubicacion u = inv.getUbicacion();
+        String ubicacionTexto = u != null
+                ? "Pasillo " + u.getPasillo() + " - Zona " + u.getZona()
+                : "Sucursal " + inv.getSucursalId();
+
+        Alerta alerta = new Alerta();
+        alerta.setId("ALT-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
+        alerta.setTituloAlerta(stockActual == 0 ? "QUIEBRE ACTIVO" : "STOCK CRÍTICO INMINENTE");
+        alerta.setSku(producto.getSku());
+        alerta.setEan13(producto.getEan13());
+        alerta.setNombreProducto(producto.getNombre());
+        alerta.setStockActual(stockActual);
+        alerta.setStockRequerido(stockMin);
+        alerta.setUbicacionNombre(ubicacionTexto);
+        alerta.setSeveridad(stockActual == 0 ? SeveridadAlerta.QUIEBRE_CRITICO : SeveridadAlerta.STOCK_CRITICO_INMINENTE);
+        alerta.setFechaHora(LocalDateTime.now());
+        alerta.setAtendida(false);
+        alertaRepository.save(alerta);
+    }
+
+    private String limpiarEan(String ean) {
+        if (ean == null || ean.isBlank()) {
+            return null;
+        }
+        return ean.trim();
+    }
 
     private Producto buscarSku(String sku) {
         return productoRepository.findBySkuIgnoreCase(sku.trim())

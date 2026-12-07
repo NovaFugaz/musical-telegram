@@ -38,7 +38,7 @@ public class InventarioController {
         return ResponseEntity.ok(inventarioService.obtenerPorSkuYSucursal(sku, sucursalId));
     }
 
-    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA','SOPORTE_IT')")
     @PutMapping("/{sku}")
     public ResponseEntity<StockResponse> actualizarStock(
             @PathVariable String sku,

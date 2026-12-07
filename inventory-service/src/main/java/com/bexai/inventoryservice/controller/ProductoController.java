@@ -1,5 +1,7 @@
 package com.bexai.inventoryservice.controller;
 
+import java.security.Principal;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,6 +22,7 @@ import com.bexai.inventoryservice.dto.ProductoRequest;
 import com.bexai.inventoryservice.dto.ProductoResponse;
 import com.bexai.inventoryservice.dto.ProductoStockRequest;
 import com.bexai.inventoryservice.dto.ProductoUpdateRequest;
+import com.bexai.inventoryservice.security.JwtAuthenticationFilter;
 import com.bexai.inventoryservice.service.ProductoService;
 
 import jakarta.validation.Valid;
@@ -32,47 +35,53 @@ public class ProductoController {
 
     private final ProductoService productoService;
 
-    // listar productos (sucursalId opcional: agrega stock y ubicación de esa sucursal)
+    // listar productos (sucursalId opcional: si no viene en query, usa el del JWT si existe)
     @GetMapping
     public ResponseEntity<PageResponse<ProductoResponse>> listar(
-        @RequestParam(defaultValue = "") String q,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "20") int size,
-        @RequestParam(required = false) Long sucursalId){
-            return ResponseEntity.ok(sucursalId == null
-                    ? productoService.listar(q, page, size)
-                    : productoService.listar(q, page, size, sucursalId));
-        }
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) Long sucursalId) {
+        Long sucursalEfectiva = sucursalId != null ? sucursalId : JwtAuthenticationFilter.currentSucursalId();
+        return ResponseEntity.ok(sucursalEfectiva == null
+                ? productoService.listar(q, page, size)
+                : productoService.listar(q, page, size, sucursalEfectiva));
+    }
 
     // busca un producto por sku
     @GetMapping("/{sku}")
     public ResponseEntity<ProductoResponse> obtenerPorSku(
             @PathVariable String sku,
-            @RequestParam(required = false) Long sucursalId){
-        return ResponseEntity.ok(sucursalId == null
+            @RequestParam(required = false) Long sucursalId) {
+        Long sucursalEfectiva = sucursalId != null ? sucursalId : JwtAuthenticationFilter.currentSucursalId();
+        return ResponseEntity.ok(sucursalEfectiva == null
                 ? productoService.obtenerPorSku(sku)
-                : productoService.obtenerPorSku(sku, sucursalId));
+                : productoService.obtenerPorSku(sku, sucursalEfectiva));
     }
 
     // buscar un producto por sku o ean13
     @GetMapping("/codigo/{codigo}")
     public ResponseEntity<ProductoResponse> obtenerPorCodigo(
             @PathVariable String codigo,
-            @RequestParam(required = false) Long sucursalId){
-        return ResponseEntity.ok(sucursalId == null
+            @RequestParam(required = false) Long sucursalId) {
+        Long sucursalEfectiva = sucursalId != null ? sucursalId : JwtAuthenticationFilter.currentSucursalId();
+        return ResponseEntity.ok(sucursalEfectiva == null
                 ? productoService.obtenerPorCodigo(codigo)
-                : productoService.obtenerPorCodigo(codigo, sucursalId));
+                : productoService.obtenerPorCodigo(codigo, sucursalEfectiva));
     }
 
-    // crea un nuevo producto (y su fila de stock si viene sucursalId)
-    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    // crea un nuevo producto (y su fila de stock si viene sucursalId o está en el JWT)
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA','SOPORTE_IT')")
     @PostMapping
     public ResponseEntity<ProductoResponse> crear(@Valid @RequestBody ProductoRequest request) {
+        if (request.getSucursalId() == null) {
+            request.setSucursalId(JwtAuthenticationFilter.currentSucursalId());
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(productoService.crear(request));
     }
 
     // actualizar datos de un producto
-    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA','SOPORTE_IT')")
     @PutMapping("/{sku}")
     public ResponseEntity<ProductoResponse> actualizar(
             @PathVariable String sku,
@@ -81,12 +90,15 @@ public class ProductoController {
     }
 
     // fijar el stock de un producto en una sucursal
-    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA','SOPORTE_IT')")
     @PatchMapping("/{sku}/stock")
     public ResponseEntity<ProductoResponse> actualizarStock(
             @PathVariable String sku,
-            @Valid @RequestBody ProductoStockRequest request) {
-        return ResponseEntity.ok(productoService.actualizarStock(sku, request));
+            @Valid @RequestBody ProductoStockRequest request,
+            Principal principal) {
+        return ResponseEntity.ok(principal == null
+                ? productoService.actualizarStock(sku, request)
+                : productoService.actualizarStock(sku, request, principal.getName()));
     }
 
     // cambiar el estado de un producto
@@ -99,7 +111,7 @@ public class ProductoController {
     }
 
     // baja lógica (activo = false)
-    @PreAuthorize("hasRole('GERENCIA')")
+    @PreAuthorize("hasAnyRole('BODEGA','GERENCIA','SOPORTE_IT')")
     @DeleteMapping("/{sku}")
     public ResponseEntity<Void> eliminar(@PathVariable String sku) {
         productoService.eliminar(sku);
