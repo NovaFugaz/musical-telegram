@@ -42,8 +42,8 @@ public class Operador {
     private String codigo;
 
     @NotBlank(message = "El PIN es obligatorio")
-    @Pattern(regexp = "^\\d{6}$", message = "El PIN debe tener 6 dígitos")
-    @Column(nullable = false)
+    @Size(max = 100)
+    @Column(nullable = false, length = 100)
     private String pin;
 
     @NotBlank(message = "El nombre es obligatorio")
@@ -51,19 +51,20 @@ public class Operador {
     @Column(nullable = false, length = 100)
     private String nombre;
 
+    @NotNull
     @Size(max = 50)
     @Column(nullable = false, length = 50)
-    private String pNombre;
+    private String pNombre = "";
 
-    @NotBlank(message = "El apellido paterno es obligatorio")
+    @NotNull(message = "El apellido paterno es obligatorio")
     @Size(max = 50)
     @Column(nullable = false, length = 50)
-    private String apPaterno;
+    private String apPaterno = "";
 
     @NotNull(message = "El apellido materno es obligatorio")
     @Size(max = 50)
     @Column(nullable = false, length = 50)
-    private String apMaterno;
+    private String apMaterno = "";
 
     @NotNull(message = "El rol es obligatorio")
     @Enumerated(EnumType.STRING)

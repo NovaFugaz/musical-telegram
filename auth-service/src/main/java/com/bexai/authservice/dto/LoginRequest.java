@@ -18,6 +18,6 @@ public class LoginRequest {
     private String codigo;
 
     @NotBlank(message = "El PIN es obligatorio")
-    @Pattern(regexp = "^\\d{6}$", message = "El PIN debe tener exactamente 6 dígitos")
+    @Pattern(regexp = "^\\d{4,6}$", message = "El PIN debe tener entre 4 y 6 dígitos")
     private String pin;
 }

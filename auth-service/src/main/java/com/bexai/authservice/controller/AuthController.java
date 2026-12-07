@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bexai.authservice.dto.AuthResponse;
 import com.bexai.authservice.dto.LoginRequest;
 import com.bexai.authservice.dto.OperadorResponse;
+import com.bexai.authservice.dto.PerfilUpdateRequest;
 import com.bexai.authservice.service.AuthService;
 
 import jakarta.validation.Valid;
@@ -41,6 +43,16 @@ public class AuthController {
     @GetMapping({"/me", "/api/auth/me"})
     public ResponseEntity<OperadorResponse> getPerfil(Principal principal) {
         return ResponseEntity.ok(authService.getPerfil(principal.getName()));
+    }
+
+    /**
+     * Actualiza el nombre y/o PIN del operador actualmente autenticado ("Mi Perfil").
+     */
+    @PutMapping({"/me", "/api/auth/me"})
+    public ResponseEntity<OperadorResponse> actualizarPerfil(
+            Principal principal,
+            @Valid @RequestBody PerfilUpdateRequest request) {
+        return ResponseEntity.ok(authService.actualizarPerfil(principal.getName(), request));
     }
 
     /**
