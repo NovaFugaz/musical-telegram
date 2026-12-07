@@ -27,6 +27,9 @@ public class ConteoRequest {
     @Size(max = 7)
     private String operadorCodigo;
 
+    @Size(max = 20)
+    private String pasillo;
+
     @NotNull(message = "La sucursal es obligatoria")
     private Long sucursalId;
 

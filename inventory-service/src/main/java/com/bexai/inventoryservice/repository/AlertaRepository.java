@@ -11,4 +11,6 @@ public interface AlertaRepository extends JpaRepository<Alerta, String> {
     List<Alerta> findAllByOrderByFechaHoraDesc();
 
     List<Alerta> findByAtendidaOrderByFechaHoraDesc(Boolean atendida);
+
+    boolean existsBySkuIgnoreCaseAndAtendidaFalse(String sku);
 }

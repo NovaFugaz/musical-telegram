@@ -22,7 +22,7 @@ public class AlertaRequest {
     @Size(max = 50)
     private String sku;
 
-    @Size(max = 13)
+    @Size(max = 50)
     private String ean13;
 
     @Size(max = 150)
@@ -41,4 +41,6 @@ public class AlertaRequest {
 
     @NotNull(message = "La severidad es obligatoria")
     private SeveridadAlerta severidad;
+
+    private Long sucursalId;
 }

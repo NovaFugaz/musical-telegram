@@ -3,10 +3,13 @@ package com.bexai.inventoryservice.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +42,16 @@ class ConteoFisicoControllerTest {
 
     private ConteoResponse resp(String estado) {
         return ConteoResponse.builder().id(7L).sku("SKU-7704219").stockTeorico(24)
-                .conteoFisico(21).diferencia(-3).estado(estado).sucursalId(1L).build();
+                .conteoFisico(21).diferencia(-3).pasillo("B-04").estado(estado).sucursalId(1L).build();
+    }
+
+    @Test
+    void listar_Retorna200ConPasillo() throws Exception {
+        when(conteoService.listar(1L, null, null)).thenReturn(List.of(resp("Pendiente")));
+        mockMvc.perform(get("/conteos").param("sucursalId", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].pasillo").value("B-04"))
+                .andExpect(jsonPath("$[0].estado").value("Pendiente"));
     }
 
     @Test

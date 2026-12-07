@@ -38,7 +38,7 @@ public class ConteoFisicoController {
         return ResponseEntity.ok(conteoService.listar(sucursalId, estado, soloDescalces));
     }
 
-    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA','SOPORTE_IT')")
     @PostMapping
     public ResponseEntity<ConteoResponse> registrar(
             @Valid @RequestBody ConteoRequest request,
@@ -47,19 +47,19 @@ public class ConteoFisicoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(conteoService.registrar(request, operador));
     }
 
-    @PreAuthorize("hasAnyRole('BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('BODEGA','GERENCIA','SOPORTE_IT')")
     @PatchMapping("/{id}/aprobar")
     public ResponseEntity<ConteoResponse> aprobar(@PathVariable Long id) {
         return ResponseEntity.ok(conteoService.aprobar(id));
     }
 
-    @PreAuthorize("hasAnyRole('BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('BODEGA','GERENCIA','SOPORTE_IT')")
     @PatchMapping("/{id}/rechazar")
     public ResponseEntity<ConteoResponse> rechazar(@PathVariable Long id) {
         return ResponseEntity.ok(conteoService.rechazar(id));
     }
 
-    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA','SOPORTE_IT')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         conteoService.eliminar(id);

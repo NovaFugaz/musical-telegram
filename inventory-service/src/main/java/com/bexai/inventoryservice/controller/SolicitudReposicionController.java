@@ -37,13 +37,13 @@ public class SolicitudReposicionController {
         return ResponseEntity.ok(solicitudService.listarPorSucursal(sucursalId));
     }
 
-    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA','SOPORTE_IT')")
     @PostMapping
     public ResponseEntity<SolicitudResponse> emitir(@Valid @RequestBody SolicitudRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(solicitudService.emitir(request));
     }
 
-    @PreAuthorize("hasAnyRole('BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('BODEGA','GERENCIA','SOPORTE_IT')")
     @PatchMapping("/{id}/estado")
     public ResponseEntity<SolicitudResponse> actualizarEstado(
             @PathVariable Long id,
@@ -51,7 +51,7 @@ public class SolicitudReposicionController {
         return ResponseEntity.ok(solicitudService.actualizarEstado(id, request));
     }
 
-    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA','SOPORTE_IT')")
     @PutMapping("/{id}")
     public ResponseEntity<SolicitudResponse> actualizar(
             @PathVariable Long id,
@@ -59,7 +59,7 @@ public class SolicitudReposicionController {
         return ResponseEntity.ok(solicitudService.actualizar(id, request));
     }
 
-    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA')")
+    @PreAuthorize("hasAnyRole('TERRENO','BODEGA','GERENCIA','SOPORTE_IT')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         solicitudService.eliminar(id);

@@ -11,4 +11,6 @@ public interface TareaRepository extends JpaRepository<Tarea, Long> {
     List<Tarea> findByOperadorCodigoOrderByIdAsc(String operadorCodigo);
 
     List<Tarea> findBySucursalIdOrderByIdAsc(Long sucursalId);
+
+    boolean existsByTituloIgnoreCaseAndCompletadaFalse(String titulo);
 }

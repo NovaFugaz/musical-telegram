@@ -19,6 +19,7 @@ public class ConteoResponse {
     private Integer diferencia;
     private String motivo;
     private String operadorCodigo;
+    private String pasillo;
     private Long sucursalId;
     private String fechaIso;
     private LocalDateTime fechaHora;

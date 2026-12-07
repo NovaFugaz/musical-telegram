@@ -20,9 +20,11 @@ public class BalanceAnioVsMesResponse {
     private Long mermaUnidadesMes;
     private Double mermaValorizadaAnio;
     private Double mermaValorizadaMes;
+    private Double mesAnteriorValorStock;
     private Integer alertasAnio;
     private Integer alertasMes;
     private Integer solicitudesAnio;
     private Integer solicitudesMes;
     private Double porcentajeMermaMesSobreAnio;
+    private Double variacionAnioPorcentaje;
 }
