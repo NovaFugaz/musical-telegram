@@ -21,4 +21,7 @@ public class ReporteItemTiendaResponse {
     private Integer skusBajoMinimo;
     private Integer solicitudesPendientes;
     private Double mermaValorizadaMes;
+    private Integer cantidadMermas;
+    private Double porcentajeDescalce;
+    private Double montoDescalce;
 }

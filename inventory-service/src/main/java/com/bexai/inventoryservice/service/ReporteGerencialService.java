@@ -221,6 +221,11 @@ public class ReporteGerencialService {
                             ConteoFisico::getFechaHora,
                             f -> enMes(f, hoy.getYear(), hoy.getMonthValue()));
 
+                    double mermaMes = redondear(mermaValorizada(conteosMes, productos), 2);
+                    int cantMermas = (int) mermaUnidades(conteosMes);
+                    double montoDesc = redondear(descalceAbsolutoValorizado(conteosMes, productos), 2);
+                    double pctDesc = (valor > 0) ? redondear(montoDesc * 100.0 / valor, 1) : 0.0;
+
                     return ReporteItemTiendaResponse.builder()
                             .sucursalId(id)
                             .nombreSucursal(sucursal.getNombreSucursal())
@@ -232,7 +237,10 @@ public class ReporteGerencialService {
                             .skusEnQuiebre(quiebres)
                             .skusBajoMinimo(bajoMinimo)
                             .solicitudesPendientes(pendientes)
-                            .mermaValorizadaMes(redondear(mermaValorizada(conteosMes, productos), 2))
+                            .mermaValorizadaMes(mermaMes)
+                            .cantidadMermas(cantMermas)
+                            .montoDescalce(montoDesc)
+                            .porcentajeDescalce(pctDesc)
                             .build();
                 })
                 .sorted(Comparator.comparing(ReporteItemTiendaResponse::getValorInventario, Comparator.reverseOrder()))
@@ -244,9 +252,14 @@ public class ReporteGerencialService {
         LocalDate hoy = LocalDate.now();
         int anio = hoy.getYear();
         int mes = hoy.getMonthValue();
+        LocalDate mesPrevio = hoy.minusMonths(1);
 
         List<ConteoFisico> conteosAnio = filtrar(d.getConteos(), ConteoFisico::getFechaHora, f -> enAnio(f, anio));
         List<ConteoFisico> conteosMes = filtrar(conteosAnio, ConteoFisico::getFechaHora, f -> enMes(f, anio, mes));
+        List<ConteoFisico> conteosMesAnterior = filtrar(d.getConteos(), ConteoFisico::getFechaHora,
+                f -> enMes(f, mesPrevio.getYear(), mesPrevio.getMonthValue()));
+        List<ConteoFisico> conteosAnioAnterior = filtrar(d.getConteos(), ConteoFisico::getFechaHora,
+                f -> enAnio(f, anio - 1));
 
         int alertasAnio = filtrar(d.getAlertas(), Alerta::getFechaHora, f -> enAnio(f, anio)).size();
         int alertasMes = filtrar(d.getAlertas(), Alerta::getFechaHora, f -> enMes(f, anio, mes)).size();
@@ -255,7 +268,13 @@ public class ReporteGerencialService {
 
         double mermaAnio = mermaValorizada(conteosAnio, productos);
         double mermaMes = mermaValorizada(conteosMes, productos);
+        double mermaMesAnterior = mermaValorizada(conteosMesAnterior, productos);
+        double mermaAnioAnterior = mermaValorizada(conteosAnioAnterior, productos);
+
         double porcentaje = (mermaAnio > 0) ? redondear(mermaMes * 100.0 / mermaAnio, 1) : 0.0;
+        double variacionAnio = (mermaAnioAnterior > 0)
+                ? redondear((mermaAnio - mermaAnioAnterior) * 100.0 / mermaAnioAnterior, 1)
+                : 0.0;
 
         return BalanceAnioVsMesResponse.builder()
                 .anio(anio)
@@ -267,11 +286,13 @@ public class ReporteGerencialService {
                 .mermaUnidadesMes(mermaUnidades(conteosMes))
                 .mermaValorizadaAnio(redondear(mermaAnio, 2))
                 .mermaValorizadaMes(redondear(mermaMes, 2))
+                .mesAnteriorValorStock(redondear(mermaMesAnterior, 2))
                 .alertasAnio(alertasAnio)
                 .alertasMes(alertasMes)
                 .solicitudesAnio(solicitudesAnio)
                 .solicitudesMes(solicitudesMes)
                 .porcentajeMermaMesSobreAnio(porcentaje)
+                .variacionAnioPorcentaje(variacionAnio)
                 .build();
     }
 
@@ -355,6 +376,13 @@ public class ReporteGerencialService {
         return conteos.stream()
                 .filter(c -> nz(c.getDiferencia()) < 0)
                 .mapToDouble(c -> -nz(c.getDiferencia()) * valorDe(productos.get(clave(c.getSku()))))
+                .sum();
+    }
+
+    private double descalceAbsolutoValorizado(List<ConteoFisico> conteos, Map<String, Producto> productos) {
+        return conteos.stream()
+                .filter(c -> nz(c.getDiferencia()) != 0)
+                .mapToDouble(c -> Math.abs(nz(c.getDiferencia())) * valorDe(productos.get(clave(c.getSku()))))
                 .sum();
     }
 

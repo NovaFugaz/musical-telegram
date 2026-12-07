@@ -1,4 +1,4 @@
--- Datos semilla para catalog + inventory-service (Sucursales, Productos, Stock por Sucursal, Alertas, Conteos, Solicitudes, Tareas)
+-- Datos semilla idempotentes para inventory-service (Sucursales, Productos, Stock por Sucursal, Alertas, Conteos, Solicitudes, Tareas y Jornadas)
 
 -- 0. Sucursales y Productos de catálogo
 INSERT INTO sucursales (id_sucursal, nombre_sucursal, direccion, latitud, longitud, ciudad, region)
@@ -22,15 +22,9 @@ VALUES
     ('SKU-3361284', '7805541299831', 'Disco de Corte Metal 4 1/2" Norton (x10)', 'Pack x10 unidades extra fino', 'CJ', 12500.0, 25, true),
     ('SKU-5519283', '7806543210987', 'Sierra Circular 7 1/4" 1800W Bosch', 'Sierra circular profesional para corte de madera', 'UN', 119990.0, 5, true),
     ('SKU-4409182', '7807654321098', 'Caja de Tornillos Autoperforantes 2" (x500)', 'Fijaciones galvanizadas de alta resistencia', 'CJ', 18900.0, 30, true)
-ON CONFLICT (sku) DO UPDATE
-SET ean13 = EXCLUDED.ean13,
-    nombre = EXCLUDED.nombre,
-    descripcion = EXCLUDED.descripcion,
-    unidad_medida = EXCLUDED.unidad_medida,
-    valor = EXCLUDED.valor,
-    stock_minimo = EXCLUDED.stock_minimo;
+ON CONFLICT (sku) DO NOTHING;
 
--- 1. Stock por Sucursal (inventario_sucursal)
+-- 1. Stock por Sucursal (inventario_sucursal para las 4 sucursales)
 INSERT INTO inventario_sucursal (sku, sucursal_id, stock_tienda, zona, pasillo, estante, nivel)
 VALUES
     ('SKU-7704219', 1, 24, 'Principal', 'B-04', '3', '2'),
@@ -41,51 +35,62 @@ VALUES
 
     ('SKU-7704219', 2, 15, 'Tienda',    'P-01', '2', '1'),
     ('SKU-8841920', 2, 2,  'Tienda',    'P-03', '1', '2'),
-    ('SKU-3361284', 2, 0,  'Tienda',    'P-04', '3', '1')
-ON CONFLICT (sku, sucursal_id) DO UPDATE
-SET stock_tienda = EXCLUDED.stock_tienda,
-    zona = EXCLUDED.zona,
-    pasillo = EXCLUDED.pasillo,
-    estante = EXCLUDED.estante,
-    nivel = EXCLUDED.nivel;
+    ('SKU-3361284', 2, 0,  'Tienda',    'P-04', '3', '1'),
+    ('SKU-5519283', 2, 9,  'Tienda',    'P-02', '1', '1'),
 
--- 2. Alertas iniciales
+    ('SKU-7704219', 3, 18, 'Principal', 'A-01', '1', '2'),
+    ('SKU-8841920', 3, 10, 'Principal', 'A-03', '2', '1'),
+    ('SKU-3361284', 3, 0,  'Principal', 'B-01', '1', '1'),
+    ('SKU-4409182', 3, 35, 'Bodega',    'C-02', '3', '2'),
+
+    ('SKU-7704219', 4, 14, 'Principal', 'A-02', '2', '1'),
+    ('SKU-5519283', 4, 7,  'Principal', 'A-04', '1', '2'),
+    ('SKU-4409182', 4, 32, 'Bodega',    'B-03', '2', '2')
+ON CONFLICT (sku, sucursal_id) DO NOTHING;
+
+-- 2. Alertas iniciales con marca temporal actual
 INSERT INTO alertas (id, titulo_alerta, sku, ean13, nombre_producto, stock_actual, stock_requerido, ubicacion_nombre, severidad, fecha_hora, atendida)
 VALUES
-    ('ALT-001', 'QUIEBRE ACTIVO', 'SKU-3361284', '7805541299831', 'Disco de Corte Metal 4 1/2" Norton (x10)', 0, 25, 'Santiago Centro Express - Pasillo 04-B', 'QUIEBRE_CRITICO', '2024-05-20 09:30:00', false),
-    ('ALT-002', 'STOCK CRÍTICO INMINENTE', 'SKU-8841920', '7809482100412', 'Taladro Percutor Inalámbrico 20V Dewalt', 3, 8, 'CD Pudahuel - Rack A-12', 'STOCK_CRITICO_INMINENTE', '2024-05-20 08:15:00', false),
-    ('ALT-003', 'DESCALCE EN CONTEO', 'SKU-7704219', '7801234567890', 'Esmeril Angular 4 1/2" 850W Dewalt', 21, 24, 'Santiago Centro Express - Pasillo 02-C', 'DESCALCE_CONTEO', '2024-05-19 17:45:00', true),
-    ('ALT-004', 'STOCK PREVENTIVO', 'SKU-5519283', '7806543210987', 'Sierra Circular 7 1/4" 1800W Bosch', 6, 5, 'CD Pudahuel - Rack A-05', 'ADVERTENCIA_PREVENTIVA', '2024-05-19 10:00:00', false)
-ON CONFLICT (id) DO UPDATE
-SET titulo_alerta = EXCLUDED.titulo_alerta,
-    stock_actual = EXCLUDED.stock_actual,
-    stock_requerido = EXCLUDED.stock_requerido,
-    severidad = EXCLUDED.severidad,
-    atendida = EXCLUDED.atendida;
+    ('ALT-001', 'QUIEBRE ACTIVO', 'SKU-3361284', '7805541299831', 'Disco de Corte Metal 4 1/2" Norton (x10)', 0, 25, 'Santiago Centro Express - Pasillo 04-B', 'QUIEBRE_CRITICO', CURRENT_TIMESTAMP - INTERVAL '2 hours', false),
+    ('ALT-002', 'STOCK CRÍTICO INMINENTE', 'SKU-8841920', '7809482100412', 'Taladro Percutor Inalámbrico 20V Dewalt', 3, 8, 'CD Pudahuel - Rack A-12', 'STOCK_CRITICO_INMINENTE', CURRENT_TIMESTAMP - INTERVAL '3 hours', false),
+    ('ALT-003', 'DESCALCE EN CONTEO', 'SKU-7704219', '7801234567890', 'Esmeril Angular 4 1/2" 850W Dewalt', 21, 24, 'CD Pudahuel - Pasillo B-04', 'DESCALCE_CONTEO', CURRENT_TIMESTAMP - INTERVAL '1 day', false),
+    ('ALT-004', 'STOCK PREVENTIVO', 'SKU-5519283', '7806543210987', 'Sierra Circular 7 1/4" 1800W Bosch', 6, 5, 'CD Pudahuel - Rack A-05', 'ADVERTENCIA_PREVENTIVA', CURRENT_TIMESTAMP - INTERVAL '1 day', false)
+ON CONFLICT (id) DO NOTHING;
 
--- 3. Conteos físicos (Diferencias de stock)
+-- 3. Conteos físicos (Diferencias de stock actuales + mes previo para comparativa gerencial)
 INSERT INTO conteos_fisicos (sku, stock_teorico, conteo_fisico, diferencia, motivo, operador_codigo, sucursal_id, fecha_hora, estado)
-SELECT v.sku, v.stock_teorico, v.conteo_fisico, v.diferencia, v.motivo, v.operador_codigo, v.sucursal_id,
-       v.fecha_hora::timestamp, v.estado
+SELECT v.sku, v.stock_teorico, v.conteo_fisico, v.diferencia, v.motivo, v.operador_codigo, v.sucursal_id, v.fecha_hora, v.estado
 FROM (VALUES
-    ('SKU-7704219', 24, 21, -3, 'Merma / Daño',          'OP-1001', 1, '2024-05-20 14:00:00', 'Pendiente'),
-    ('SKU-8841920',  8,  3, -5, 'Error previo',          'OP-1001', 1, '2024-05-20 15:30:00', 'Pendiente'),
-    ('SKU-3361284', 25, 20, -5, 'Traspaso no registrado','OP-1004', 1, '2024-05-19 11:20:00', 'Pendiente'),
-    ('SKU-8841920',  2,  1, -1, 'Error previo',          'OP-1005', 2, '2024-05-20 10:00:00', 'Pendiente'),
-    ('SKU-7704219', 15, 15,  0, 'Sin diferencia',        'OP-1005', 2, '2024-05-20 10:30:00', 'Aprobado')
+    ('SKU-7704219', 24, 21, -3, 'Merma / Daño',           'OP-1001', 1, CURRENT_TIMESTAMP - INTERVAL '4 hours',  'Pendiente'),
+    ('SKU-8841920',  8,  3, -5, 'Error previo',           'OP-1001', 1, CURRENT_TIMESTAMP - INTERVAL '3 hours',  'Pendiente'),
+    ('SKU-3361284', 25, 20, -5, 'Traspaso no registrado', 'OP-1004', 1, CURRENT_TIMESTAMP - INTERVAL '1 day',    'Pendiente'),
+    ('SKU-8841920',  2,  1, -1, 'Error previo',           'OP-1005', 2, CURRENT_TIMESTAMP - INTERVAL '5 hours',  'Pendiente'),
+    ('SKU-7704219', 15, 15,  0, 'Sin diferencia',         'OP-1005', 2, CURRENT_TIMESTAMP - INTERVAL '2 hours',  'Aprobado'),
+    ('SKU-4409182', 40, 35, -5, 'Merma / Daño',           'OP-1007', 3, CURRENT_TIMESTAMP - INTERVAL '6 hours',  'Pendiente'),
+    ('SKU-5519283', 10,  8, -2, 'Merma / Daño',           'OP-1001', 1, CURRENT_TIMESTAMP - INTERVAL '35 days',  'Aprobado')
 ) AS v(sku, stock_teorico, conteo_fisico, diferencia, motivo, operador_codigo, sucursal_id, fecha_hora, estado)
 WHERE NOT EXISTS (
     SELECT 1 FROM conteos_fisicos c
     WHERE c.sku = v.sku
       AND c.operador_codigo = v.operador_codigo
-      AND c.fecha_hora = v.fecha_hora::timestamp
+      AND c.sucursal_id = v.sucursal_id
+      AND c.motivo = v.motivo
 );
 
--- 4. Solicitudes de reposición
+-- 4. Solicitudes de reposición (idempotente)
 INSERT INTO solicitudes_reposicion (sku, nombre_producto, cantidad, destino, prioridad, observacion, estado, fecha_iso, sucursal_id)
-VALUES
-    ('SKU-3361284', 'Disco de Corte Metal 4 1/2" Norton (x10)', 30, 'Bodega Central', 'Urgente', 'Stock en quiebre total en bodega local', 'Pendiente', '2024-05-20 10:00:00', 1),
-    ('SKU-8841920', 'Taladro Percutor Inalámbrico 20V Dewalt', 15, 'Proveedor Directo', 'Normal', 'Stock actual (3 u.) bajo stock mínimo (8 u.)', 'En Tránsito', '2024-05-19 16:00:00', 1);
+SELECT v.sku, v.nombre_producto, v.cantidad, v.destino, v.prioridad, v.observacion, v.estado, v.fecha_iso, v.sucursal_id
+FROM (VALUES
+    ('SKU-3361284', 'Disco de Corte Metal 4 1/2" Norton (x10)', 30, 'Bodega Central',    'Urgente', 'Stock en quiebre total en bodega local',       'Pendiente',   CURRENT_TIMESTAMP - INTERVAL '3 hours', 1),
+    ('SKU-8841920', 'Taladro Percutor Inalámbrico 20V Dewalt',  15, 'Proveedor Directo', 'Normal',  'Stock actual (3 u.) bajo stock mínimo (8 u.)', 'En Tránsito', CURRENT_TIMESTAMP - INTERVAL '1 day',   1),
+    ('SKU-3361284', 'Disco de Corte Metal 4 1/2" Norton (x10)', 25, 'Bodega Central',    'Urgente', 'Quiebre activo en sucursal centro',            'Pendiente',   CURRENT_TIMESTAMP - INTERVAL '2 hours', 2)
+) AS v(sku, nombre_producto, cantidad, destino, prioridad, observacion, estado, fecha_iso, sucursal_id)
+WHERE NOT EXISTS (
+    SELECT 1 FROM solicitudes_reposicion s
+    WHERE s.sku = v.sku
+      AND s.sucursal_id = v.sucursal_id
+      AND s.observacion = v.observacion
+);
 
 -- 5. Tareas iniciales de operadores
 INSERT INTO tareas (operador_codigo, titulo, detalle, accion, tipo, sucursal_id, pasillo)
@@ -111,5 +116,16 @@ WHERE NOT EXISTS (
     WHERE t.operador_codigo = v.operador_codigo AND t.titulo = v.titulo
 );
 
-UPDATE tareas SET pasillo = 'B-04' WHERE titulo = 'Conteo Diario Pasillo 04'      AND pasillo IS NULL;
-UPDATE tareas SET pasillo = 'B-02' WHERE titulo = 'Verificar Quiebre SKU-3361284' AND pasillo IS NULL;
+-- 6. Jornadas activas iniciales (alineadas con MockData de Android)
+INSERT INTO jornadas (operador_codigo, sucursal_id, turno, fecha_inicio, fecha_fin)
+SELECT v.operador_codigo, v.sucursal_id, v.turno, CURRENT_TIMESTAMP - INTERVAL '2 hours', NULL
+FROM (VALUES
+    ('OP-1001', 1, 'TARDE'),
+    ('OP-1004', 1, 'MANANA'),
+    ('OP-1005', 2, 'MANANA'),
+    ('OP-1006', 2, 'TARDE')
+) AS v(operador_codigo, sucursal_id, turno)
+WHERE NOT EXISTS (
+    SELECT 1 FROM jornadas j
+    WHERE j.operador_codigo = v.operador_codigo AND j.fecha_fin IS NULL
+);
